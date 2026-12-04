@@ -25,3 +25,9 @@ replay_pid*
 *.bak*
 .DS_Store
 Thumbs.db
+
+# Node.js / локальная Electron-обёртка (сама папка electron/ в git не входит)
+node_modules/
+release/
+dist/
+out/
