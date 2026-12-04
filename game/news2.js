@@ -3,6 +3,7 @@ window.startNews2 = function() {
   var overlay = document.getElementById('videoOverlay2');
   if (!overlay) { console.warn('Оверлей не найден'); return; }
   overlay.style.display = 'flex';
+  if (typeof window.onNews2Start === 'function') window.onNews2Start();
   
   var v = document.getElementById('newsVideo2');
   var a = document.getElementById('newsAudio2');
@@ -22,8 +23,7 @@ window.startNews2 = function() {
     overlay.style.display = 'none';
     if(v) v.pause();
     if(a) a.pause();
-    if(typeof gameState !== 'undefined') gameState = 1;
-    if(typeof flags !== 'undefined') flags.heardNews2 = true;
+    if (typeof window.onNews2End === 'function') window.onNews2End();
   };
 };
 

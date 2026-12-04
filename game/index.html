@@ -151,6 +151,7 @@
   <button id="skipVideoBtn">ПРОПУСТИТЬ >></button>
 </div>
 
+<div id="videoOverlay2" style="display:none; position:absolute; inset:0; z-index:35; background:#000; align-items:center; justify-content:center; flex-direction:column;"><video id="newsVideo2" playsinline loop src="../news.mp4" style="width:100%; height:100%; object-fit:contain;"></video><audio id="newsAudio2" src="../news2.mp3" loop preload="auto"></audio><div id="newsBreaking2" style="position:absolute; bottom:80px; left:60px; right:60px; font-family:monospace; font-size:20px; line-height:1.7; color:#e8e8e8; background:linear-gradient(180deg,rgba(0,0,0,0.55),rgba(20,0,0,0.75)); padding:18px 26px; border-left:4px solid #c00; border-right:4px solid #c00; border-radius:3px; white-space:pre-wrap; min-height:200px; z-index:36;"><span style="color:#f33; font-weight:bold;">[ЭКСТРЕННЫЙ ВЫПУСК]</span><br><br><span id="news2Text"></span><span style="color:#f33;">▌</span></div><button id="skipVideoBtn2" style="position:absolute; bottom:30px; right:30px; background:rgba(20,0,0,0.8); color:#ccc; border:1px solid #555; padding:10px 24px; cursor:pointer; z-index:36;">ПРОПУСТИТЬ >></button></div>
 <canvas id="c-act2" style="position:absolute; inset:0; display:none;"></canvas>
 
 <div id="act2-ui">
@@ -348,7 +349,7 @@ window.addEventListener('touchstart', (e) => {
   if (lookTouchId !== null) return;
   for (let i = 0; i < e.changedTouches.length; i++) {
     const touch = e.changedTouches[i];
-    if (touch.target.closest('.dpad') || touch.target.closest('.action-btns') || touch.target.closest('button') || touch.target.closest('#start-screen') || touch.target.closest('#cassettePlayer') || touch.target.closest('#keypadUI') || touch.target.closest('#videoOverlay')) continue;
+    if (touch.target.closest('.dpad') || touch.target.closest('.action-btns') || touch.target.closest('button') || touch.target.closest('#start-screen') || touch.target.closest('#cassettePlayer') || touch.target.closest('#keypadUI') || touch.target.closest('#videoOverlay') || touch.target.closest('#videoOverlay2')) continue;
     
     if (touch.clientX > window.innerWidth / 2) {
       lookTouchId = touch.identifier;
@@ -707,18 +708,12 @@ window._newsVideo.addEventListener('ended', () => {
     const plinthMat = new THREE.MeshStandardMaterial({ color: 0x1a1008, roughness: 0.9 });
     for (const [x,z,w,d] of [[0,-D/2+0.2,W,0.08],[0,D/2-0.2,W,0.08],[-W/2+0.2,0,0.08,D],[W/2-0.2,0,0.08,D]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(w, 0.15, d), plinthMat); p.position.set(x, 0.08, z); worldGroup.add(p); }
     
-    const loader = new THREE.TextureLoader();
     const winTex = createWindowFallback();
     const winView = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.6), new THREE.MeshBasicMaterial({ map: winTex }));
     winView.position.set(W/2 - 0.18, 1.8, -1.2);
     winView.rotation.y = -Math.PI/2; 
     worldGroup.add(winView);
 
-    loader.load('view_window.jpg', (tex) => {
-      tex.encoding = THREE.sRGBEncoding;
-      winView.material.map = tex;
-      winView.material.needsUpdate = true;
-    });
 
     const frameMat = MAT.woodDark;
     const fh = 1.7, fd = 2.7;
@@ -788,6 +783,8 @@ window._newsVideo.addEventListener('ended', () => {
     const kLight = new THREE.PointLight(0xffe8cc, 0.7, 9, 1.4); kLight.position.set(-3, 2.7, -3); worldGroup.add(kLight);
     const cornerLight = new THREE.PointLight(0xff8844, 0.5, 7, 1.5); cornerLight.position.set(4, 2, 3); worldGroup.add(cornerLight);
     player.position.set(2, player.height, 4); player.yaw = Math.PI * 0.75; player.pitch = -0.05; player.bob = 0;
+    // Видео дождя за окном: заново натягиваем после каждой пересборки квартиры
+    if (typeof window.initWindowVideo === 'function') window.initWindowVideo();
   }
 
   function createCar(x, z, color, rotation) {
@@ -1071,7 +1068,7 @@ window._newsVideo.addEventListener('ended', () => {
         } else if (flags.lockedDoor) showSubtitle("Дверь заперта. Стук прекратился."); else showSubtitle("Обычная дверь. Пока что."); break;
       case 'busstop': if (gameState === STATE.ESCAPE) { gameState = STATE.FOREST; buildForest(); showSubtitle("Ты добираешься до остановки. Но чувствуешь слабость... Ты спускаешься в канаву и теряешь сознание."); currentObjective = "Дойти до остановки в лесу"; updateHUD(); } break;
       case 'escape': if (gameState === STATE.FOREST) triggerEnding(); break;
-      case 'escapeTrench':
+      case 'escapeTrench': {
   const rainStop = document.getElementById('rainAudio');
   if (rainStop) { rainStop.pause(); rainStop.currentTime = 0; } 
   flags.wentIntoTrench = true; 
@@ -1090,6 +1087,7 @@ window._newsVideo.addEventListener('ended', () => {
     updateHUD(); 
   }, 400);
   break;
+      }
     }
   };
 
@@ -1123,6 +1121,11 @@ window._newsVideo.addEventListener('ended', () => {
 
   function showSubtitle(text) { const s = document.getElementById('subtitle'); s.textContent = text; s.style.opacity = '1'; clearTimeout(s._t); s._t = setTimeout(() => s.style.opacity = '0', 7500); }
   function updateHUD() { document.getElementById('objective').textContent = 'Цель: ' + currentObjective; }
+  function updateHealthUI() {
+    const v = Math.max(0, Math.min(100, Math.round(health)));
+    const fill = document.getElementById('health-fill'); if (fill) fill.style.width = v + '%';
+    const text = document.getElementById('health-text'); if (text) text.textContent = v;
+  }
   function updateInventoryUI() { document.getElementById('slot0').classList.toggle('active', hasMic); document.getElementById('slot1').classList.toggle('active', hasCloth); document.getElementById('slot2').classList.toggle('active', hasGloves); }
 
   const miniCtx = document.getElementById('minimap').getContext('2d');
@@ -1262,6 +1265,20 @@ window._newsVideo.addEventListener('ended', () => {
   menuLoop();
 
   window.addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+  // Мост для внешних скриптов (game/news2.js): gameState и flags закрыты внутри IIFE Акта 1
+  let news2PrevState = null;
+  window.onNews2Start = function() {
+    if (news2PrevState === null) news2PrevState = gameState;
+    gameState = STATE.TV; // блокирует движение и взаимодействие, как во время первой новости
+    if (!isMobile) document.exitPointerLock();
+  };
+  window.onNews2End = function() {
+    flags.heardNews2 = true;
+    if (news2PrevState !== null && news2PrevState !== STATE.TV) gameState = news2PrevState;
+    news2PrevState = null;
+    if (!isMobile && act1Active && gameState !== STATE.MENU && gameState !== STATE.ENDING) canvas.requestPointerLock();
+  };
 })();
 
 
@@ -1797,7 +1814,6 @@ function initAct2Game() {
 })();
 </script>
 
-<div id="videoOverlay2" style="display:none; position:absolute; inset:0; z-index:35; background:#000; align-items:center; justify-content:center; flex-direction:column;"><video id="newsVideo2" playsinline loop src="../news.mp4" style="width:100%; height:100%; object-fit:contain;"></video><audio id="newsAudio2" src="../news2.mp3" loop preload="auto"></audio><div id="newsBreaking2" style="position:absolute; bottom:80px; left:60px; right:60px; font-family:monospace; font-size:20px; line-height:1.7; color:#e8e8e8; background:linear-gradient(180deg,rgba(0,0,0,0.55),rgba(20,0,0,0.75)); padding:18px 26px; border-left:4px solid #c00; border-right:4px solid #c00; border-radius:3px; white-space:pre-wrap; min-height:200px; z-index:36;"><span style="color:#f33; font-weight:bold;">[ЭКСТРЕННЫЙ ВЫПУСК]</span><br><br><span id="news2Text"></span><span style="color:#f33;">▌</span></div><button id="skipVideoBtn2" style="position:absolute; bottom:30px; right:30px; background:rgba(20,0,0,0.8); color:#ccc; border:1px solid #555; padding:10px 24px; cursor:pointer; z-index:36;">ПРОПУСТИТЬ >></button></div>
 <script src="news2.js"></script>
 <script src="window_video.js"></script>
 </body>
